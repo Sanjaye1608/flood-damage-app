@@ -1,0 +1,3 @@
+CrisisMMD v2.0 sample. Dataset license: CC BY-NC-SA 4.0.
+Source: https://huggingface.co/datasets/QCRI/CrisisMMD
+The source images are social-media photographs, not satellite imagery.

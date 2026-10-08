@@ -1,12 +1,22 @@
 {
   "expo": {
-    "name": "FloodDamageApp",
-    "slug": "FloodDamageApp",
+    "name": "FloodWatch",
+    "slug": "floodwatch",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "FloodWatch uses your photos to attach evidence to a community flood report.",
+          "cameraPermission": "FloodWatch uses your camera to capture evidence for a community flood report.",
+          "microphonePermission": false
+        }
+      ]
+    ],
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",

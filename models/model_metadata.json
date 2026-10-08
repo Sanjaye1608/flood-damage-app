@@ -1,0 +1,30 @@
+{
+  "labels": [
+    "No damage",
+    "Mild",
+    "Severe"
+  ],
+  "training_rows": 900,
+  "class_counts": {
+    "No damage": 300,
+    "Mild": 300,
+    "Severe": 300
+  },
+  "validation_rows": 180,
+  "validation_accuracy": 0.4222,
+  "temperature": 70.3703,
+  "training_source": "QCRI CrisisMMD v2.0 damage severity subset",
+  "training_license": "CC-BY-NC-SA-4.0",
+  "training_domain": "social-media disaster photographs and paired posts; not satellite imagery",
+  "events": [
+    "california_wildfires",
+    "hurricane_harvey",
+    "hurricane_irma",
+    "hurricane_maria",
+    "iraq_iran_earthquake",
+    "mexico_earthquake",
+    "srilanka_floods"
+  ],
+  "image_features": "16x16 RGB pixels and 16-bin per-channel color histograms",
+  "text_features": "hashed unigram and bigram counts"
+}

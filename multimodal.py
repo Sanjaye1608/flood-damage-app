@@ -1,232 +1,130 @@
-import os, glob, random
-import pandas as pd
+"""Train the lightweight paired image/post classifier from the CrisisMMD manifest."""
+import csv
+import json
+from pathlib import Path
+
 import numpy as np
-import tensorflow as tf
+from PIL import Image
 
-from tensorflow.keras import Input, Model
-from tensorflow.keras.layers import (
-    Dense, Dropout, GlobalAveragePooling2D, Concatenate,
-    Embedding, LSTM, Bidirectional, TextVectorization
-)
-from tensorflow.keras.applications import EfficientNetB0
-from tensorflow.keras.optimizers import Adam
-from tensorflow.keras.utils import to_categorical
-from sklearn.model_selection import StratifiedShuffleSplit
-from sklearn.utils.class_weight import compute_class_weight
+from flood_classifier import FEATURE_SIZE, LABELS, feature_vector
 
-# ---------------- Config ----------------
-base_dir = r"D:\diseeNN"
-image_train_dir = os.path.join(base_dir, r"data\Train\Labeled")
-tweets_csv = os.path.join(base_dir, r"data\multimodal_tweets_images.csv")
-manifest_csv = os.path.join(base_dir, r"data\multimodal_manifest.csv")
-save_path = os.path.join(base_dir, r"models\multimodalmodel.h5")
+ROOT = Path(__file__).resolve().parent
+MANIFEST = ROOT / "data" / "multimodal_manifest.csv"
+MODEL_DIR = ROOT / "models"
+MODEL_PATH = MODEL_DIR / "multimodalmodel.npz"
+METADATA_PATH = MODEL_DIR / "model_metadata.json"
 
-os.makedirs(os.path.dirname(save_path), exist_ok=True)
-os.makedirs(os.path.dirname(manifest_csv), exist_ok=True)
 
-image_size = (224, 224)
-batch_size = 16
-num_classes = 4
-label_names = ["No damage","Mild","Severe","Help needed"]
-label2id = {l:i for i,l in enumerate(label_names)}
+def read_examples():
+    if not MANIFEST.is_file():
+        raise SystemExit(f"Missing {MANIFEST}. Run fetch_crisismmd.py first.")
+    features, labels, events = [], [], []
+    with MANIFEST.open(encoding="utf-8", newline="") as stream:
+        for row in csv.DictReader(stream):
+            label = row.get("label", "").strip()
+            image_path = (ROOT / row.get("image_path", "")).resolve()
+            text = row.get("tweet_text", "").strip()
+            if label not in LABELS or not text or not image_path.is_file():
+                continue
+            try:
+                with Image.open(image_path) as image:
+                    features.append(feature_vector(image, text))
+                labels.append(LABELS.index(label))
+                events.append(row.get("event_name", ""))
+            except Exception as exc:
+                print(f"Skipping unreadable image {image_path}: {exc}")
+    return np.asarray(features, dtype=np.float32), np.asarray(labels, dtype=np.int64), events
 
-# Text config
-max_tokens = 10000
-max_len = 128
 
-# ---------------- Helpers ----------------
-def list_images_by_class(root_dir):
-    flooded = glob.glob(os.path.join(root_dir, "Flooded", "", "*.jpg"), recursive=True)
-    flooded += glob.glob(os.path.join(root_dir, "Flooded", "", "*.png"), recursive=True)
-    nonflood = glob.glob(os.path.join(root_dir, "Non-Flooded", "", "*.jpg"), recursive=True)
-    nonflood += glob.glob(os.path.join(root_dir, "Non-Flooded", "", "*.png"), recursive=True)
-    return nonflood, flooded
+def softmax(logits):
+    logits = logits - logits.max(axis=1, keepdims=True)
+    probs = np.exp(logits)
+    return probs / probs.sum(axis=1, keepdims=True)
 
-def load_tweets_df(csv_path):
-    if os.path.exists(csv_path):
-        df = pd.read_csv(csv_path)
-        text_col = next((c for c in ["text","tweet","tweet_text","content","message"] if c in df.columns), None)
-        if text_col is None:
-            return None
-        label_col = next((c for c in ["label","category","target","severity"] if c in df.columns), None)
-        if label_col is not None:
-            df[label_col] = df[label_col].astype(str).str.strip()
-        df[text_col] = df[text_col].astype(str)
-        return {"df": df, "text_col": text_col, "label_col": label_col}
-    return None
 
-DEFAULT_TEXTS = {
-    "No damage": [
-        "No standing water observed, streets are clear.",
-        "Light rain with normal traffic, no flooding."
-    ],
-    "Mild": [
-        "Water accumulation on roads, minor delays.",
-        "Localized flooding in low-lying areas, caution advised."
-    ],
-    "Severe": [
-        "Widespread flooding with property damage reported.",
-        "Roads submerged, vehicles stranded, severe impact."
-    ],
-    "Help needed": [
-        "People stranded on rooftops, immediate rescue required.",
-        "Emergency supplies needed, trapped individuals requesting help."
-    ]
-}
+def train(features, labels, epochs=260):
+    rng = np.random.default_rng(4107)
+    train_ids, valid_ids = [], []
+    for label in range(len(LABELS)):
+        ids = np.flatnonzero(labels == label)
+        rng.shuffle(ids)
+        cut = max(1, int(len(ids) * 0.8))
+        train_ids.extend(ids[:cut])
+        valid_ids.extend(ids[cut:])
+    train_ids, valid_ids = np.asarray(train_ids), np.asarray(valid_ids)
+    x_train, y_train = features[train_ids], labels[train_ids]
+    x_valid, y_valid = features[valid_ids], labels[valid_ids]
+    mean, scale = x_train.mean(axis=0), x_train.std(axis=0)
+    scale[scale < 1e-6] = 1.0
+    x_train, x_valid = (x_train - mean) / scale, (x_valid - mean) / scale
+    counts = np.bincount(y_train, minlength=len(LABELS)).astype(np.float32)
+    weights_by_class = len(y_train) / (len(LABELS) * counts)
+    weights, bias = np.zeros((FEATURE_SIZE, len(LABELS)), np.float32), np.zeros(len(LABELS), np.float32)
+    m_w, v_w = np.zeros_like(weights), np.zeros_like(weights)
+    m_b, v_b = np.zeros_like(bias), np.zeros_like(bias)
+    beta1, beta2, lr, eps = 0.9, 0.999, 0.025, 1e-8
+    step = 0
+    for epoch in range(epochs):
+        order = rng.permutation(len(y_train))
+        for start in range(0, len(order), 48):
+            ids = order[start:start + 48]
+            xb, yb = x_train[ids], y_train[ids]
+            probs = softmax(xb @ weights + bias)
+            probs[np.arange(len(ids)), yb] -= 1.0
+            probs *= weights_by_class[yb, None] / len(ids)
+            grad_w = xb.T @ probs + 0.001 * weights
+            grad_b = probs.sum(axis=0)
+            step += 1
+            m_w = beta1 * m_w + (1 - beta1) * grad_w
+            v_w = beta2 * v_w + (1 - beta2) * (grad_w * grad_w)
+            m_b = beta1 * m_b + (1 - beta1) * grad_b
+            v_b = beta2 * v_b + (1 - beta2) * (grad_b * grad_b)
+            weights -= lr * (m_w / (1 - beta1 ** step)) / (np.sqrt(v_w / (1 - beta2 ** step)) + eps)
+            bias -= lr * (m_b / (1 - beta1 ** step)) / (np.sqrt(v_b / (1 - beta2 ** step)) + eps)
+        if epoch in (0, 24, 74, 149, epochs - 1):
+            val = softmax(x_valid @ weights + bias)
+            acc = float((val.argmax(axis=1) == y_valid).mean()) if len(y_valid) else float("nan")
+            print(f"epoch {epoch + 1}/{epochs}, validation accuracy {acc:.3f}", flush=True)
+    return weights, bias, mean, scale, x_valid, y_valid
 
-def sample_text_for_label(tweets_info, label):
-    if tweets_info is None:
-        return random.choice(DEFAULT_TEXTS[label])
-    df = tweets_info["df"]
-    text_col = tweets_info["text_col"]
-    label_col = tweets_info["label_col"]
-    if label_col and df[label_col].str.lower().isin(
-        [label.lower(), label.replace(" ", "_").lower()]
-    ).any():
-        subset = df[df[label_col].str.lower().isin(
-            [label.lower(), label.replace(" ", "_").lower()]
-        )]
-        if len(subset) > 0:
-            return subset.sample(1, random_state=random.randint(0, 10_000))[text_col].iloc[0]
-    return df.sample(1, random_state=random.randint(0, 10_000))[text_col].iloc[0] if len(df)>0 else random.choice(DEFAULT_TEXTS[label])
 
-def ensure_manifest(manifest_csv, image_train_dir, tweets_csv):
-    if os.path.exists(manifest_csv):
-        return pd.read_csv(manifest_csv)
-    nonflood, flooded = list_images_by_class(image_train_dir)
-    rows = []
-    tweets_info = load_tweets_df(tweets_csv)
-    for path in nonflood:
-        rows.append((path, sample_text_for_label(tweets_info, "No damage"), "No damage"))
-    for i, path in enumerate(flooded):
-        target = ["Mild","Severe","Help needed"][i % 3]
-        rows.append((path, sample_text_for_label(tweets_info, target), target))
-    df = pd.DataFrame(rows, columns=["image_path","tweet_text","label"])
-    df.to_csv(manifest_csv, index=False)
-    print(f"Created manifest with {len(df)} rows at {manifest_csv}")
-    return df
+def main():
+    x, y, events = read_examples()
+    counts = {name: int((y == i).sum()) for i, name in enumerate(LABELS)}
+    if min(counts.values()) < 30:
+        raise SystemExit(f"Need at least 30 valid paired examples per class; found {counts}")
+    print(f"Training on {len(y)} image/post pairs: {counts}", flush=True)
+    weights, bias, mean, scale, x_valid, y_valid = train(x, y)
+    # Fold standardization into the first affine transform for deployment.
+    deployed_weights = weights / scale[:, None]
+    deployed_bias = bias - (mean / scale) @ weights
+    validation_logits = x_valid @ weights + bias
+    temperature_candidates = np.geomspace(1.0, 100.0, 250)
+    temperature_losses = []
+    for temperature in temperature_candidates:
+        probs = softmax(validation_logits / temperature)
+        temperature_losses.append(float(-np.log(np.maximum(probs[np.arange(len(y_valid)), y_valid], 1e-9)).mean()))
+    temperature = float(temperature_candidates[int(np.argmin(temperature_losses))])
+    validation_probs = softmax(validation_logits)
+    validation_accuracy = float((validation_probs.argmax(axis=1) == y_valid).mean())
+    MODEL_DIR.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(MODEL_PATH, weights=deployed_weights.astype(np.float32), bias=deployed_bias.astype(np.float32))
+    (ROOT / "models" / "model_metadata.json").write_text(json.dumps({
+        "labels": LABELS,
+        "training_rows": int(len(y)),
+        "class_counts": counts,
+        "validation_rows": int(len(y_valid)),
+        "validation_accuracy": round(validation_accuracy, 4),
+        "temperature": round(temperature, 4),
+        "training_source": "QCRI CrisisMMD v2.0 damage severity subset",
+        "training_license": "CC-BY-NC-SA-4.0",
+        "training_domain": "social-media disaster photographs and paired posts; not satellite imagery",
+        "events": sorted(set(events)),
+        "image_features": "16x16 RGB pixels and 16-bin per-channel color histograms",
+        "text_features": "hashed unigram and bigram counts",
+    }, indent=2), encoding="utf-8")
+    print(f"Saved {MODEL_PATH}; held-out validation accuracy {validation_accuracy:.3f}", flush=True)
 
-# ---------------- Build or load manifest ----------------
-df = ensure_manifest(manifest_csv, image_train_dir, tweets_csv)
-df = df.dropna(subset=["image_path","tweet_text","label"])
-df = df[df["label"].isin(label_names)].reset_index(drop=True)
 
-# ---------------- Split and class weights ----------------
-y = df["label"].map(label2id).values
-y_onehot = to_categorical(y, num_classes=num_classes)
-
-sss = StratifiedShuffleSplit(n_splits=1, test_size=0.2, random_state=42)
-train_idx, val_idx = next(sss.split(df, y))
-df_train, df_val = df.iloc[train_idx], df.iloc[val_idx]
-y_train, y_val = y_onehot[train_idx], y_onehot[val_idx]
-
-cls_weights = compute_class_weight(class_weight="balanced", classes=np.arange(num_classes), y=y[train_idx])
-class_weight = {i: float(w) for i,w in enumerate(cls_weights)}
-
-# ---------------- Text vectorization ----------------
-# Adapt on training texts
-text_vectorizer = TextVectorization(
-    max_tokens=max_tokens,
-    output_mode='int',
-    output_sequence_length=max_len
-)
-text_vectorizer.adapt(df_train["tweet_text"].astype(str).values)
-
-# ---------------- Vision pipeline ----------------
-def decode_img(path):
-    img = tf.io.read_file(path)
-    img = tf.image.decode_image(img, channels=3, expand_animations=False)
-    img = tf.image.resize(img, image_size)
-    img = tf.cast(img, tf.float32) / 255.0
-    return img
-
-augment = tf.keras.Sequential([
-    tf.keras.layers.RandomFlip("horizontal"),
-    tf.keras.layers.RandomRotation(0.05),
-    tf.keras.layers.RandomZoom(0.1),
-    tf.keras.layers.RandomContrast(0.1)
-])
-
-def make_ds(sub_df, y_oh, training):
-    paths = sub_df["image_path"].values
-    texts = sub_df["tweet_text"].astype(str).values
-    labels = y_oh.astype(np.float32)
-
-    ds = tf.data.Dataset.from_tensor_slices((paths, texts, labels))
-
-    def map_fn(p, t, lab):
-        img = decode_img(p)
-        if training:
-            img = augment(img)
-        # Vectorize text to integer sequence
-        txt_vec = text_vectorizer(tf.reshape(t, [1]))
-        txt_vec = tf.reshape(txt_vec, [-1])  # shape [max_len]
-        return (img, txt_vec), lab
-
-    if training:
-        ds = ds.shuffle(2048, reshuffle_each_iteration=True)
-    ds = ds.map(map_fn, num_parallel_calls=tf.data.AUTOTUNE)
-    ds = ds.batch(batch_size).prefetch(tf.data.AUTOTUNE)
-    return ds
-
-train_ds = make_ds(df_train, y_train, True)
-val_ds   = make_ds(df_val,   y_val,   False)
-
-# ---------------- Build multimodal model ----------------
-# Vision branch
-base = EfficientNetB0(weights="imagenet", include_top=False, input_shape=(image_size[0], image_size[1], 3))
-base.trainable = False
-
-img_in = Input(shape=(image_size[0], image_size[1], 3), name="image_input")
-xv = base(img_in, training=False)
-xv = GlobalAveragePooling2D()(xv)
-xv = Dropout(0.4)(xv)
-xv = Dense(256, activation="relu")(xv)
-xv = Dropout(0.3)(xv)
-xv = Dense(128, activation="relu", name="vision_feat")(xv)
-
-# Text branch - LSTM encoder
-txt_in = Input(shape=(max_len,), dtype=tf.int32, name="text_input")
-xt = Embedding(input_dim=max_tokens, output_dim=128, mask_zero=True)(txt_in)
-xt = Bidirectional(LSTM(128, return_sequences=False))(xt)
-xt = Dropout(0.4)(xt)
-xt = Dense(256, activation="relu")(xt)
-xt = Dropout(0.3)(xt)
-xt = Dense(128, activation="relu", name="text_feat")(xt)
-
-# Fusion
-xf = Concatenate(name="fusion_concat")([xv, xt])
-xf = Dropout(0.5)(xf)
-xf = Dense(256, activation="relu")(xf)
-xf = Dropout(0.3)(xf)
-out = Dense(num_classes, activation="softmax", name="multimodal_output")(xf)
-
-model = Model(inputs=[img_in, txt_in], outputs=out)
-
-# ---------------- Compile ----------------
-model.compile(
-    optimizer=Adam(learning_rate=1e-3),
-    loss="categorical_crossentropy",
-    metrics=["accuracy", tf.keras.metrics.Precision(name="precision"), tf.keras.metrics.Recall(name="recall")]
-)
-
-print(model.summary())
-
-# ---------------- Callbacks ----------------
-callbacks = [
-    tf.keras.callbacks.ModelCheckpoint(save_path, monitor="val_accuracy", save_best_only=True, verbose=1),
-    tf.keras.callbacks.EarlyStopping(monitor="val_loss", patience=5, restore_best_weights=True),
-    tf.keras.callbacks.ReduceLROnPlateau(monitor="val_loss", factor=0.2, patience=2, min_lr=1e-6, verbose=1),
-]
-
-history1 = model.fit(
-    train_ds, 
-    validation_data=val_ds, 
-    epochs=2, 
-    class_weight=class_weight, 
-    callbacks=callbacks
-)
-
-# Final save
-model.save(save_path)
-print(f"\n✅ Saved multimodal model to: {save_path}")
+if __name__ == "__main__":
+    main()

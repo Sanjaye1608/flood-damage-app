@@ -1,0 +1,259 @@
+{
+  "Chennai": [
+    {
+      "id": "ch001",
+      "user": "@ChennaiReporter",
+      "text": "Severe flooding on Anna Salai! Water levels rising rapidly. Vehicles stranded. Avoid the area. #ChennaiFloods",
+      "time": "2 hours ago",
+      "severity": "Severe",
+      "likes": 234,
+      "retweets": 189
+    },
+    {
+      "id": "ch002",
+      "user": "@TNRescueOps",
+      "text": "HELP NEEDED: Over 50 families trapped in Velachery. Boats deployed. Call 1800-425-1234 for rescue. #SOS #ChennaiFloods",
+      "time": "1 hour ago",
+      "severity": "Help needed",
+      "likes": 892,
+      "retweets": 1243
+    },
+    {
+      "id": "ch003",
+      "user": "@ChennaiWeather",
+      "text": "Water accumulation reported in T. Nagar. Minor delays on OMR. Drive carefully. #ChennaiRain",
+      "time": "3 hours ago",
+      "severity": "Mild",
+      "likes": 112,
+      "retweets": 67
+    },
+    {
+      "id": "ch004",
+      "user": "@LocalNewsChennai",
+      "text": "Koyambedu vegetable market partially submerged. Traders suffering heavy losses. #ChennaiFloods #Damage",
+      "time": "45 minutes ago",
+      "severity": "Severe",
+      "likes": 445,
+      "retweets": 321
+    },
+    {
+      "id": "ch005",
+      "user": "@ResidentsChennaI",
+      "text": "Roads in Adyar back to normal. No standing water. Commute resumed. #Chennai",
+      "time": "30 minutes ago",
+      "severity": "No damage",
+      "likes": 78,
+      "retweets": 34
+    }
+  ],
+  "Coimbatore": [
+    {
+      "id": "cbe001",
+      "user": "@CoimbatoreNews",
+      "text": "Light showers in Coimbatore. Minor waterlogging near RS Puram. Traffic moving slowly. #Coimbatore",
+      "time": "1 hour ago",
+      "severity": "Mild",
+      "likes": 56,
+      "retweets": 23
+    },
+    {
+      "id": "cbe002",
+      "user": "@CBEUpdates",
+      "text": "Flooding in Ukkadam area. Shops closed. Residents asked to stay indoors. Rescue teams on standby. #CoimbatoreFloods",
+      "time": "2 hours ago",
+      "severity": "Severe",
+      "likes": 287,
+      "retweets": 198
+    },
+    {
+      "id": "cbe003",
+      "user": "@CBEHelp",
+      "text": "Elderly couple trapped in flood waters near Gandhipuram. Need immediate rescue! #HelpNeeded #CoimbatoreFloods",
+      "time": "40 minutes ago",
+      "severity": "Help needed",
+      "likes": 543,
+      "retweets": 876
+    },
+    {
+      "id": "cbe004",
+      "user": "@CoimbatoreCitizen",
+      "text": "Most areas in Coimbatore clear. Roads passable. Situation improving. #CoimbatoreWeather",
+      "time": "20 minutes ago",
+      "severity": "No damage",
+      "likes": 45,
+      "retweets": 12
+    }
+  ],
+  "Madurai": [
+    {
+      "id": "mdu001",
+      "user": "@MaduraiRains",
+      "text": "Heavy rain lashes Madurai. Vaigai river levels rising. Authorities on high alert. #MaduraiFloods",
+      "time": "3 hours ago",
+      "severity": "Severe",
+      "likes": 332,
+      "retweets": 271
+    },
+    {
+      "id": "mdu002",
+      "user": "@MaduraiHelp",
+      "text": "Fishermen stranded near Vaigai dam. Coast Guard deployed. Please share for rescue! #SOSMadurai",
+      "time": "1.5 hours ago",
+      "severity": "Help needed",
+      "likes": 678,
+      "retweets": 934
+    },
+    {
+      "id": "mdu003",
+      "user": "@MDUTraffic",
+      "text": "Minor flooding near Mattuthavani bus stand. Avoid if possible. Use alternate routes. #Madurai",
+      "time": "2 hours ago",
+      "severity": "Mild",
+      "likes": 89,
+      "retweets": 54
+    },
+    {
+      "id": "mdu004",
+      "user": "@MaduraiCity",
+      "text": "Meenakshi Temple area completely dry. Pilgrims visiting normally. #Madurai #NoDamage",
+      "time": "1 hour ago",
+      "severity": "No damage",
+      "likes": 120,
+      "retweets": 45
+    }
+  ],
+  "Tirunelveli": [
+    {
+      "id": "tnv001",
+      "user": "@TirunelveliNews",
+      "text": "Tamirabarani river breaches banks! Several villages inundated near Tirunelveli. Mass evacuation underway. #TirunelveliFloods",
+      "time": "4 hours ago",
+      "severity": "Severe",
+      "likes": 512,
+      "retweets": 467
+    },
+    {
+      "id": "tnv002",
+      "user": "@TNVHelp",
+      "text": "Over 200 people stranded in flood waters. NDRF teams deployed. Need food and water supplies urgently! #TirunelveliSOS",
+      "time": "2 hours ago",
+      "severity": "Help needed",
+      "likes": 1024,
+      "retweets": 1567
+    },
+    {
+      "id": "tnv003",
+      "user": "@TirunelveliCitizen",
+      "text": "Water receding in some areas of Tirunelveli town. Hope damage is minimal. #TirunelveliFloods",
+      "time": "1 hour ago",
+      "severity": "Mild",
+      "likes": 143,
+      "retweets": 87
+    }
+  ],
+  "Salem": [
+    {
+      "id": "slm001",
+      "user": "@SalemWeather",
+      "text": "Light drizzle in Salem. Roads clear. No flooding reported so far. #Salem",
+      "time": "2 hours ago",
+      "severity": "No damage",
+      "likes": 34,
+      "retweets": 12
+    },
+    {
+      "id": "slm002",
+      "user": "@SalemCity",
+      "text": "Ponnaiyar river water level rising. Minor inundation in low-lying areas. Residents advised caution. #SalemFloods",
+      "time": "1 hour ago",
+      "severity": "Mild",
+      "likes": 167,
+      "retweets": 89
+    },
+    {
+      "id": "slm003",
+      "user": "@SalemHelp",
+      "text": "Family of 6 stuck on terrace in Suramangalam. Water at chest level. Need rescue NOW! #SalemSOS",
+      "time": "45 minutes ago",
+      "severity": "Help needed",
+      "likes": 432,
+      "retweets": 678
+    }
+  ],
+  "Mumbai": [
+    {
+      "id": "mum001",
+      "user": "@MumbaiRains",
+      "text": "Heavy rains lash Mumbai! Dadar subway flooded. Avoid western suburbs. #MumbaiRains #MumbaiFloods",
+      "time": "1 hour ago",
+      "severity": "Severe",
+      "likes": 876,
+      "retweets": 1123
+    },
+    {
+      "id": "mum002",
+      "user": "@MumbaiHelp",
+      "text": "Dharavi residents trapped. Water level at 4 feet. Mumbai Fire Brigade on site. Send help! #MumbaiSOS",
+      "time": "30 minutes ago",
+      "severity": "Help needed",
+      "likes": 2345,
+      "retweets": 3421
+    },
+    {
+      "id": "mum003",
+      "user": "@TrafficMumbai",
+      "text": "Waterlogging at Hindmata junction. Avoid the area. Take alternate route via Sion. #MumbaiTraffic",
+      "time": "2 hours ago",
+      "severity": "Mild",
+      "likes": 345,
+      "retweets": 234
+    },
+    {
+      "id": "mum004",
+      "user": "@MumbaiNorth",
+      "text": "Andheri area clear. No flooding. Metro running on time. #Mumbai #GoodNews",
+      "time": "1.5 hours ago",
+      "severity": "No damage",
+      "likes": 189,
+      "retweets": 67
+    }
+  ],
+  "Kolkata": [
+    {
+      "id": "kol001",
+      "user": "@KolkataFloods",
+      "text": "Hooghly river overflows banks. Several ghats submerged. Evacuations in Howrah. #KolkataFloods",
+      "time": "3 hours ago",
+      "severity": "Severe",
+      "likes": 654,
+      "retweets": 543
+    },
+    {
+      "id": "kol002",
+      "user": "@KolkataHelp",
+      "text": "Pregnant woman stranded in floodwaters in Entally. Need ambulance and rescue ASAP! #KolkataSOS #Emergency",
+      "time": "1 hour ago",
+      "severity": "Help needed",
+      "likes": 1876,
+      "retweets": 2345
+    },
+    {
+      "id": "kol003",
+      "user": "@KolkataCity",
+      "text": "Salt Lake area waterlogged. IT companies advising work from home. Minor disruptions. #Kolkata",
+      "time": "2 hours ago",
+      "severity": "Mild",
+      "likes": 234,
+      "retweets": 156
+    },
+    {
+      "id": "kol004",
+      "user": "@KolkataEast",
+      "text": "EM Bypass clear and operational. No water accumulation. East Kolkata dry. #Kolkata",
+      "time": "30 minutes ago",
+      "severity": "No damage",
+      "likes": 89,
+      "retweets": 34
+    }
+  ]
+}

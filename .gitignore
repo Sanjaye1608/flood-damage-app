@@ -1,0 +1,13 @@
+node_modules/
+.expo/
+.venv/
+__pycache__/
+*.py[cod]
+data/floodwatch.sqlite3
+data/floodwatch.sqlite3-shm
+data/floodwatch.sqlite3-wal
+static/uploads/*
+!static/uploads/.gitkeep
+.env
+data/CrisisMMD_sample/
+data/multimodal_manifest.csv
